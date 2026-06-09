@@ -224,7 +224,7 @@ private struct TunnelFormView: View {
         config.localPort = localPort
         config.remotePort = remotePort
         config.extraSshOptions = extraOptionsText.split(separator: " ").map(String.init)
-        return config
+        return config.trimmed()
     }
 
     private func save() {
@@ -234,6 +234,11 @@ private struct TunnelFormView: View {
         }
         guard !config.name.isEmpty, !config.sshHost.isEmpty else {
             validationError = "Name and SSH Host are required"
+            return
+        }
+        for host in [config.sshHost, config.localHost, config.remoteHost]
+        where host.contains(where: \.isWhitespace) {
+            validationError = "Host fields must not contain spaces"
             return
         }
         validationError = nil

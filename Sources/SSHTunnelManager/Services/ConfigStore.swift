@@ -18,7 +18,7 @@ struct ConfigStore {
     func load() throws -> [TunnelConfig] {
         guard FileManager.default.fileExists(atPath: fileURL.path) else { return [] }
         let data = try Data(contentsOf: fileURL)
-        return try JSONDecoder().decode([TunnelConfig].self, from: data)
+        return try JSONDecoder().decode([TunnelConfig].self, from: data).map { $0.trimmed() }
     }
 
     func save(_ tunnels: [TunnelConfig]) throws {
