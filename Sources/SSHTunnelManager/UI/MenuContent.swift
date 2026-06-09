@@ -13,8 +13,10 @@ struct MenuContent: View {
         } else {
             ForEach(visibleTunnels) { tunnel in
                 let status = manager.status(of: tunnel.id)
-                Button("\(status.emoji) \(tunnel.name) — \(status.label)") {
+                Button {
                     manager.toggle(tunnel)
+                } label: {
+                    Label("\(tunnel.name) — \(status.label)", systemImage: status.symbolName)
                 }
             }
         }

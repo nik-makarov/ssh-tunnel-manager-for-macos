@@ -5,13 +5,13 @@ enum TunnelStatus: Equatable {
     case reconnecting
     case error(TunnelError)
 
-    var emoji: String {
+    var symbolName: String {
         switch self {
-        case .stopped: return "🔌"
-        case .starting: return "⏳"
-        case .reconnecting: return "🔄"
-        case .running: return "🔗"
-        case .error: return "⚠️"
+        case .stopped: return "stop.circle.fill"
+        case .starting: return "hourglass"
+        case .reconnecting: return "arrow.triangle.2.circlepath"
+        case .running: return "checkmark.circle.fill"
+        case .error: return "exclamationmark.triangle.fill"
         }
     }
 

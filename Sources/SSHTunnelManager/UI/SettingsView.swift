@@ -23,7 +23,7 @@ struct SettingsView: View {
             List(selection: $selectedID) {
                 ForEach(manager.tunnels) { tunnel in
                     HStack {
-                        Text(manager.status(of: tunnel.id).emoji)
+                        StatusIcon(status: manager.status(of: tunnel.id))
                         Text(tunnel.name)
                         Spacer()
                     }
@@ -162,7 +162,8 @@ private struct TunnelFormView: View {
     private var header: some View {
         HStack {
             let status = manager.status(of: original.id)
-            Text("\(status.emoji) \(status.label)")
+            StatusIcon(status: status)
+            Text(status.label)
             Spacer()
             Button(status.isActive ? "Stop" : "Start") {
                 manager.toggle(original)
