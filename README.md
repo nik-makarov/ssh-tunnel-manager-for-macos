@@ -6,7 +6,7 @@ Uses the system `/usr/bin/ssh`, so authentication goes through your existing
 
 ## Features
 
-- Start/stop tunnels from the menu bar with live status (🟢 running, 🟡 starting/reconnecting, 🔴 stopped, ⚠️ error)
+- Start/stop tunnels from the menu bar with live status (🔗 running, ⏳ starting, 🔄 reconnecting, 🔌 stopped, ⚠️ error)
 - Local port forwarding (`ssh -N -L`), Start All / Stop All
 - Auto-start tunnels on app launch, auto-reconnect with exponential backoff
 - Settings window: add/edit/delete tunnels, test connection, launch at login

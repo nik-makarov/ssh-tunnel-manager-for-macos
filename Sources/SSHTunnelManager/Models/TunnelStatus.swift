@@ -7,9 +7,10 @@ enum TunnelStatus: Equatable {
 
     var emoji: String {
         switch self {
-        case .stopped: return "🔴"
-        case .starting, .reconnecting: return "🟡"
-        case .running: return "🟢"
+        case .stopped: return "🔌"
+        case .starting: return "⏳"
+        case .reconnecting: return "🔄"
+        case .running: return "🔗"
         case .error: return "⚠️"
         }
     }
