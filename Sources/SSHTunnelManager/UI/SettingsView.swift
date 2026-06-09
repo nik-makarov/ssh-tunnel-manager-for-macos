@@ -103,6 +103,7 @@ private struct LaunchAtLoginToggle: View {
 
 private struct TunnelFormView: View {
     @EnvironmentObject private var manager: TunnelManager
+    @Environment(\.dismiss) private var dismiss
 
     let original: TunnelConfig
     @State private var draft: TunnelConfig
@@ -236,5 +237,6 @@ private struct TunnelFormView: View {
         }
         validationError = nil
         manager.update(config)
+        dismiss()
     }
 }
