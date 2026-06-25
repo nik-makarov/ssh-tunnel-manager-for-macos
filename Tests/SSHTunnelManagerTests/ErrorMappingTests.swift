@@ -40,4 +40,22 @@ import Testing
         let err = TunnelError.fromSSHOutput("", exitCode: 1)
         #expect(err == .exitedUnexpectedly(exitCode: 1))
     }
+
+    @Test func hostKeyUnknown() {
+        let err = TunnelError.fromSSHOutput("Host key verification failed.", exitCode: 255)
+        #expect(err == .hostKeyUnknown)
+    }
+
+    @Test func permanentErrorsStopReconnect() {
+        #expect(TunnelError.hostNotFound.isPermanent)
+        #expect(TunnelError.authenticationFailed.isPermanent)
+        #expect(TunnelError.hostKeyUnknown.isPermanent)
+    }
+
+    @Test func transientErrorsAllowReconnect() {
+        #expect(!TunnelError.connectionTimeout.isPermanent)
+        #expect(!TunnelError.remoteServiceUnavailable.isPermanent)
+        #expect(!TunnelError.portInUse.isPermanent)
+        #expect(!TunnelError.exitedUnexpectedly(exitCode: 1).isPermanent)
+    }
 }
