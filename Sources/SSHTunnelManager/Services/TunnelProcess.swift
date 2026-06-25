@@ -1,6 +1,8 @@
 import Foundation
 
-/// Wraps a single `/usr/bin/ssh -N -L ...` process.
+/// Wraps a single `/usr/bin/ssh -L ...` process. By default the forward runs with `-N`
+/// (no remote command). If the config carries a `remoteCommand`, ssh runs it under a
+/// forced PTY (`-tt`) instead, so the command shares the tunnel's lifetime.
 final class TunnelProcess {
     let config: TunnelConfig
     private let process = Process()
@@ -21,13 +23,19 @@ final class TunnelProcess {
     var pid: Int32 { process.processIdentifier }
 
     static func arguments(for config: TunnelConfig) -> [String] {
-        var args = ["-N", "-o", "BatchMode=yes"]
+        let command = config.remoteCommand.trimmingCharacters(in: .whitespacesAndNewlines)
+        // `-N` for a pure forward; `-tt` (forced PTY) when running a remote command, so
+        // sshd sends SIGHUP to it on disconnect/stop and it doesn't outlive the tunnel.
+        var args = [command.isEmpty ? "-N" : "-tt", "-o", "BatchMode=yes"]
         args += config.extraSshOptions
         args += [
             "-L",
             "\(config.localHost):\(config.localPort):\(config.remoteHost):\(config.remotePort)",
             config.sshHost,
         ]
+        if !command.isEmpty {
+            args.append(command)
+        }
         return args
     }
 

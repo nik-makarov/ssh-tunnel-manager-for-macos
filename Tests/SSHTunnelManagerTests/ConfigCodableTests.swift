@@ -58,8 +58,34 @@ import Testing
         #expect(grafana.autoStart)
         #expect(grafana.autoReconnect)
         #expect(grafana.extraSshOptions.count == 6)
+        // Legacy configs predate remoteCommand — it must default to empty, not fail decoding.
+        #expect(grafana.remoteCommand == "")
         #expect(tunnels[1].localPort == 5433)
         #expect(!tunnels[1].autoStart)
+    }
+
+    @Test func decodesRemoteCommandWhenPresent() throws {
+        let json = """
+            [{
+              "id": "grafana", "name": "Grafana", "enabled": true, "sshHost": "bastion.example.org",
+              "localHost": "127.0.0.1", "localPort": 3000,
+              "remoteHost": "127.0.0.1", "remotePort": 3000,
+              "type": "local", "autoStart": true, "autoReconnect": true,
+              "extraSshOptions": [],
+              "remoteCommand": "kubectl port-forward service/example 3000:80"
+            }]
+            """
+        let tunnels = try JSONDecoder().decode([TunnelConfig].self, from: Data(json.utf8))
+        #expect(tunnels[0].remoteCommand == "kubectl port-forward service/example 3000:80")
+    }
+
+    @Test func remoteCommandSurvivesRoundTrip() throws {
+        var tunnel = TunnelConfig.makeNew()
+        tunnel.remoteCommand = "kubectl port-forward service/example 3000:80"
+        let data = try JSONEncoder().encode([tunnel])
+        let decoded = try JSONDecoder().decode([TunnelConfig].self, from: data)
+        #expect(decoded == [tunnel])
+        #expect(decoded[0].remoteCommand == tunnel.remoteCommand)
     }
 
     @Test func roundTripsThroughStore() throws {
