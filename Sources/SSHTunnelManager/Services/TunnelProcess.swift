@@ -84,4 +84,21 @@ final class TunnelProcess {
             }
         }
     }
+
+    /// SIGTERM, busy-wait up to `deadline` seconds, then SIGKILL — synchronously.
+    /// Used on app quit, where a deferred async SIGKILL would never run because the
+    /// process is already exiting and could leave an orphaned ssh child behind.
+    func terminateSynchronously(deadline: TimeInterval = 2) {
+        guard process.isRunning else { return }
+        let pid = process.processIdentifier
+        process.terminate()
+        let end = Date().addingTimeInterval(deadline)
+        while process.isRunning && Date() < end {
+            usleep(50_000)
+        }
+        if process.isRunning {
+            kill(pid, SIGKILL)
+            process.waitUntilExit()
+        }
+    }
 }

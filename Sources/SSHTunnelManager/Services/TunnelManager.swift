@@ -15,9 +15,32 @@ final class TunnelManager: ObservableObject {
     private var reconnectAttempts: [String: Int] = [:]
     private var pendingReconnects: [String: Task<Void, Never>] = [:]
     private var stabilityResets: [String: Task<Void, Never>] = [:]
+    /// Tunnels whose start was killed for not opening the port in time — distinguishes a
+    /// startup timeout (which should still auto-reconnect) from a user-requested stop.
+    private var startupTimeouts: Set<String> = []
+    /// Tunnels stopped only to be restarted with a changed config (see `restart`).
+    private var pendingRestarts: Set<String> = []
 
     private static let startupTimeout: TimeInterval = 10
+    /// A remote command (e.g. kubectl port-forward) needs longer to come up than a bare
+    /// forward — it has to start a process and reach the cluster before the port opens.
+    private static let remoteCommandStartupTimeout: TimeInterval = 30
     private static let stableRunInterval: TimeInterval = 30
+
+    /// Exponential reconnect backoff capped at 60s. Pure function for testability.
+    nonisolated static func reconnectDelay(attempt: Int) -> TimeInterval {
+        min(60, pow(2, Double(max(1, attempt))))
+    }
+
+    /// SF Symbol for the menu-bar icon, reflecting the worst current state across
+    /// enabled tunnels (error beats everything; otherwise the plain network glyph).
+    var menuBarSymbol: String {
+        let enabled = tunnels.filter(\.enabled)
+        let hasError = enabled.contains {
+            if case .error = status(of: $0.id) { return true } else { return false }
+        }
+        return hasError ? "exclamationmark.triangle.fill" : "network"
+    }
 
     init(store: ConfigStore = ConfigStore(), logger: TunnelLogger = TunnelLogger()) {
         self.store = store
@@ -71,6 +94,7 @@ final class TunnelManager: ObservableObject {
         stabilityResets[id]?.cancel()
         stabilityResets[id] = nil
         reconnectAttempts[id] = nil
+        startupTimeouts.remove(id)
 
         if let process = processes[id] {
             userStops.insert(id)
@@ -93,12 +117,13 @@ final class TunnelManager: ObservableObject {
         }
     }
 
-    /// Synchronously signals all ssh processes; used when the app quits.
+    /// Synchronously terminates all ssh processes; used when the app quits so children
+    /// (and, for `-tt` tunnels, their remote commands) don't outlive the app.
     func terminateAllForQuit() {
         for (id, process) in processes {
             userStops.insert(id)
             logger.log(tunnelID: id, "Stopping: application is quitting")
-            process.terminate()
+            process.terminateSynchronously()
         }
     }
 
@@ -111,8 +136,24 @@ final class TunnelManager: ObservableObject {
 
     func update(_ tunnel: TunnelConfig) {
         guard let index = tunnels.firstIndex(where: { $0.id == tunnel.id }) else { return }
+        let wasActive = status(of: tunnel.id).isActive
         tunnels[index] = tunnel
         persist()
+        // Apply the new config to a live tunnel by restarting it; a stopped tunnel just
+        // picks up the change next time it starts.
+        if wasActive { restart(tunnel) }
+    }
+
+    /// Stops and re-launches a tunnel with its latest config. If a process is running, the
+    /// relaunch happens from the termination handler once it has actually exited.
+    private func restart(_ tunnel: TunnelConfig) {
+        if processes[tunnel.id] != nil {
+            pendingRestarts.insert(tunnel.id)
+            stop(tunnel.id)
+        } else {
+            stop(tunnel.id)
+            start(tunnel)
+        }
     }
 
     func delete(id: String) {
@@ -135,7 +176,11 @@ final class TunnelManager: ObservableObject {
     private func launch(_ tunnel: TunnelConfig, reconnecting: Bool) {
         let process = TunnelProcess(config: tunnel)
         process.onStderr = { [logger] chunk in
-            logger.log(tunnelID: tunnel.id, "ssh: \(chunk.trimmingCharacters(in: .whitespacesAndNewlines))")
+            // A forced PTY (-tt) injects carriage returns; strip them and skip blank chunks.
+            let cleaned = chunk.replacingOccurrences(of: "\r", with: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !cleaned.isEmpty else { return }
+            logger.log(tunnelID: tunnel.id, "ssh: \(cleaned)")
         }
         process.onTermination = { [weak self] exitCode, stderr in
             Task { @MainActor in
@@ -162,8 +207,10 @@ final class TunnelManager: ObservableObject {
     /// .running on success; on timeout the process is killed with a
     /// connection-timeout error.
     private func waitForPort(_ tunnel: TunnelConfig) {
+        let timeout = tunnel.remoteCommand.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            ? Self.startupTimeout : Self.remoteCommandStartupTimeout
         Task { @MainActor in
-            let deadline = Date().addingTimeInterval(Self.startupTimeout)
+            let deadline = Date().addingTimeInterval(timeout)
             while Date() < deadline {
                 guard let process = processes[tunnel.id], process.isRunning else {
                     return  // exited; handleTermination reports the error
@@ -182,11 +229,13 @@ final class TunnelManager: ObservableObject {
                 try? await Task.sleep(nanoseconds: 500_000_000)
             }
             if let process = processes[tunnel.id], process.isRunning {
-                userStops.insert(tunnel.id)
+                // Mark as a startup timeout (not a user stop) so auto-reconnect still
+                // applies — a remote command may just be slow to come up.
+                startupTimeouts.insert(tunnel.id)
                 statuses[tunnel.id] = .error(.connectionTimeout)
                 logger.log(
                     tunnelID: tunnel.id,
-                    "Local port \(tunnel.localPort) did not open within \(Int(Self.startupTimeout))s, killing ssh")
+                    "Local port \(tunnel.localPort) did not open within \(Int(timeout))s, killing ssh")
                 process.terminate()
             }
         }
@@ -213,6 +262,14 @@ final class TunnelManager: ObservableObject {
 
         if userStops.contains(tunnel.id) {
             userStops.remove(tunnel.id)
+            // A stop issued only to apply a config change: relaunch with the latest config.
+            if pendingRestarts.remove(tunnel.id) != nil {
+                statuses[tunnel.id] = .stopped
+                if let current = tunnels.first(where: { $0.id == tunnel.id }), current.enabled {
+                    start(current)
+                }
+                return
+            }
             // Keep an error status (e.g. connection timeout) set before the kill.
             if statuses[tunnel.id]?.isActive != false {
                 statuses[tunnel.id] = .stopped
@@ -220,22 +277,31 @@ final class TunnelManager: ObservableObject {
             return
         }
 
-        let error = TunnelError.fromSSHOutput(stderr, exitCode: exitCode)
+        // A startup timeout carries no useful stderr; report it as a connection timeout.
+        let error: TunnelError =
+            startupTimeouts.remove(tunnel.id) != nil
+            ? .connectionTimeout
+            : TunnelError.fromSSHOutput(stderr, exitCode: exitCode)
         logger.log(tunnelID: tunnel.id, "Exit reason: \(error.message)")
 
         // Use the latest config: it may have changed since the process started.
         let current = tunnels.first { $0.id == tunnel.id } ?? tunnel
-        if current.autoReconnect, current.enabled {
+        if current.autoReconnect, current.enabled, !error.isPermanent {
             scheduleReconnect(current, lastError: error)
         } else {
             statuses[tunnel.id] = .error(error)
+            if error.isPermanent {
+                logger.log(
+                    tunnelID: tunnel.id,
+                    "Not reconnecting: \(error.message) won't be fixed by retrying")
+            }
         }
     }
 
     private func scheduleReconnect(_ tunnel: TunnelConfig, lastError: TunnelError) {
         let attempt = (reconnectAttempts[tunnel.id] ?? 0) + 1
         reconnectAttempts[tunnel.id] = attempt
-        let delay = min(60.0, pow(2.0, Double(attempt)))
+        let delay = Self.reconnectDelay(attempt: attempt)
         statuses[tunnel.id] = .reconnecting
         logger.log(
             tunnelID: tunnel.id,
@@ -249,6 +315,18 @@ final class TunnelManager: ObservableObject {
             guard let current = tunnels.first(where: { $0.id == tunnel.id }), current.enabled
             else {
                 statuses[tunnel.id] = .stopped
+                return
+            }
+            // Don't relaunch into "address already in use": if the local port is still
+            // held (previous ssh winding down, or another process), back off and retry.
+            let busy = await Task.detached {
+                PortChecker.isListening(host: current.localHost, port: current.localPort)
+            }.value
+            if busy {
+                logger.log(
+                    tunnelID: current.id,
+                    "Local port \(current.localPort) still in use; delaying reconnect")
+                scheduleReconnect(current, lastError: .portInUse)
                 return
             }
             launch(current, reconnecting: true)
