@@ -105,7 +105,7 @@ private struct TunnelFormView: View {
     @EnvironmentObject private var manager: TunnelManager
     @Environment(\.dismiss) private var dismiss
 
-    let original: TunnelConfig
+    @State private var original: TunnelConfig
     @State private var draft: TunnelConfig
     @State private var localPortText: String
     @State private var remotePortText: String
@@ -115,7 +115,7 @@ private struct TunnelFormView: View {
     @State private var testResult: String?
 
     init(tunnel: TunnelConfig) {
-        original = tunnel
+        _original = State(initialValue: tunnel)
         _draft = State(initialValue: tunnel)
         _localPortText = State(initialValue: String(tunnel.localPort))
         _remotePortText = State(initialValue: String(tunnel.remotePort))
@@ -136,6 +136,11 @@ private struct TunnelFormView: View {
                 TextField("Remote Port", text: $remotePortText)
                 TextField("Extra SSH Options", text: $extraOptionsText)
                     .help("Space-separated, e.g. -o ServerAliveInterval=30")
+                TextField("Remote Command", text: $draft.remoteCommand)
+                    .help(
+                        "Optional. Runs on the remote host for the tunnel's lifetime, "
+                            + "e.g. kubectl port-forward service/example 3000:80. "
+                            + "Forced PTY (-tt) makes it die when the tunnel stops.")
                 Toggle("Enabled", isOn: $draft.enabled)
                 Toggle("Auto Start", isOn: $draft.autoStart)
                 Toggle("Auto Reconnect", isOn: $draft.autoReconnect)
@@ -205,6 +210,7 @@ private struct TunnelFormView: View {
                 validationError = nil
             }
             .disabled(!hasChanges)
+            Button("Close") { dismiss() }
             Button("Save") { save() }
                 .keyboardShortcut(.defaultAction)
                 .disabled(!hasChanges)
@@ -243,6 +249,8 @@ private struct TunnelFormView: View {
         }
         validationError = nil
         manager.update(config)
-        dismiss()
+        // Keep the window open; reset the baseline so "Save" disables until further edits.
+        original = config
+        draft = config
     }
 }
