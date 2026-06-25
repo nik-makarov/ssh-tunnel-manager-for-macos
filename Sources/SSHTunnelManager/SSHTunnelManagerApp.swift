@@ -11,7 +11,7 @@ struct SSHTunnelManagerApp: App {
             MenuContent()
                 .environmentObject(manager)
         } label: {
-            Image(systemName: "network")
+            Image(systemName: manager.menuBarSymbol)
         }
 
         Window("SSH Tunnel Manager", id: "settings") {
