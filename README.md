@@ -16,15 +16,22 @@ Uses the system `/usr/bin/ssh`, so authentication goes through your existing
 ## Requirements
 
 - macOS 13+
-- Xcode Command Line Tools (full Xcode not required)
+- Apple Silicon (arm64)
+- Swift 6.0+ from Xcode or Xcode Command Line Tools (required only for building)
 
 ## Build & Run
 
 ```bash
 make test     # unit tests
-make bundle   # universal (arm64 + x86_64) .app in dist/, ad-hoc signed
+make bundle   # Apple Silicon .app in dist/, ad-hoc signed
+make package  # executable, .app ZIP and SHA-256 checksums in dist/
 make run      # build and launch
 ```
 
 Note: ssh runs in batch mode, so hosts must authenticate via keys/ssh-agent
 (no password prompts).
+
+## Build artifacts
+
+`make package` writes the Apple Silicon executable, app bundle ZIP and
+SHA-256 checksums to `dist/`.

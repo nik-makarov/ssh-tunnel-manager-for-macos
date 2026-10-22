@@ -1,0 +1,64 @@
+stages: [test, build, publish]
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+default:
+  tags: [macos-arm64]
+  before_script:
+    - |
+      if [ "$(uname -s)" != Darwin ] || [ "$(uname -m)" != arm64 ]; then
+        echo "This job requires a native Apple Silicon macOS runner (macos-arm64)." >&2
+        exit 1
+      fi
+    - swift --version
+
+variables:
+  PACKAGE_NAME: ssh-tunnel-manager-for-macos
+  LANG: en_US.UTF-8
+
+test:
+  stage: test
+  script:
+    - make test
+
+build:
+  stage: build
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  script:
+    - make package BUILD_NUMBER="$CI_PIPELINE_IID"
+    - |
+      PACKAGE_VERSION="$(date -u +%Y.%m.%d)-$CI_COMMIT_SHORT_SHA-$CI_PIPELINE_IID"
+      printf 'PACKAGE_VERSION=%s\n' "$PACKAGE_VERSION" > build.env
+  artifacts:
+    name: "$CI_PROJECT_NAME-$CI_COMMIT_SHORT_SHA-macos-arm64"
+    paths:
+      - dist/SSHTunnelManager
+      - dist/SSHTunnelManager-macos-arm64.zip
+      - dist/SHA256SUMS
+    reports:
+      dotenv: build.env
+    expire_in: 1 week
+
+publish:
+  stage: publish
+  needs:
+    - job: build
+      artifacts: true
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  script:
+    - test -n "$CI_JOB_TOKEN" && test -n "$PACKAGE_VERSION"
+    - (cd dist && shasum -a 256 -c SHA256SUMS)
+    - |
+      PACKAGE_URL="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/$PACKAGE_NAME/$PACKAGE_VERSION"
+      for filename in SSHTunnelManager SSHTunnelManager-macos-arm64.zip SHA256SUMS; do
+        curl --fail --silent --show-error --location --retry 3 \
+          --header "JOB-TOKEN: $CI_JOB_TOKEN" \
+          --upload-file "dist/$filename" \
+          "$PACKAGE_URL/$filename" || exit 1
+        printf '\nPublished %s/%s/%s\n' "$PACKAGE_NAME" "$PACKAGE_VERSION" "$filename"
+      done
