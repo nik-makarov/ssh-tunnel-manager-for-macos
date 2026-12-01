@@ -33,8 +33,9 @@ test:
 
 bundle: build
 	rm -rf "$(BUNDLE)"
-	mkdir -p "$(BUNDLE)/Contents/MacOS"
+	mkdir -p "$(BUNDLE)/Contents/MacOS" "$(BUNDLE)/Contents/Resources"
 	cp "$(RELEASE_BIN)" "$(BUNDLE)/Contents/MacOS/$(EXEC_NAME)"
+	cp Resources/AppIcon.icns "$(BUNDLE)/Contents/Resources/"
 	cp Resources/Info.plist "$(BUNDLE)/Contents/Info.plist"
 ifdef APP_VERSION
 	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(APP_VERSION)" "$(BUNDLE)/Contents/Info.plist"

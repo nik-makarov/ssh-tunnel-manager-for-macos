@@ -21,6 +21,7 @@ class SshTunnelManager < Formula
   test do
     app = prefix/"SSH Tunnel Manager for macOS.app"
     assert_path_exists app/"Contents/MacOS/SSHTunnelManager"
+    assert_path_exists app/"Contents/Resources/AppIcon.icns"
     plist = app/"Contents/Info.plist"
     app_version = shell_output("/usr/bin/plutil -extract CFBundleShortVersionString raw '#{plist}'").strip
     assert_equal version.to_s, app_version

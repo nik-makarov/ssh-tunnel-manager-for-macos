@@ -8,6 +8,8 @@
 	<string>SSH Tunnel Manager for macOS</string>
 	<key>CFBundleExecutable</key>
 	<string>SSHTunnelManager</string>
+	<key>CFBundleIconFile</key>
+	<string>AppIcon.icns</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.nikita.ssh-tunnel-manager-for-macos</string>
 	<key>CFBundleInfoDictionaryVersion</key>
