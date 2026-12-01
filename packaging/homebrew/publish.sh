@@ -32,9 +32,9 @@ else
   gh release download "$tag" --pattern "$archive" --dir "$dir"
 fi
 
-formula=Formula/ssh-tunnel-manager.rb
-if [[ -f "tap/$formula" ]]; then
-  current=$(sed -nE 's|^  url ".*/releases/download/v([0-9.]+)/.*|\1|p' "tap/$formula")
+cask=Casks/ssh-tunnel-manager.rb
+if [[ -f "tap/$cask" ]]; then
+  current=$(sed -nE 's/^  version "([0-9.]+)"$/\1/p' "tap/$cask")
   test -n "$current"
   if dpkg --compare-versions "$current" gt "$version"; then
     echo "The tap already contains a newer version ($current)."
@@ -42,11 +42,20 @@ if [[ -f "tap/$formula" ]]; then
   fi
 fi
 checksum=$(sha256sum "$dir/$archive" | cut -d' ' -f1)
-git show "$commit:packaging/homebrew/ssh-tunnel-manager.rb.in" |
-  sed -e "s/@VERSION@/$version/g" -e "s/@SHA256@/$checksum/g" > "tap/$formula"
+mkdir -p tap/Casks
+git show "$commit:packaging/homebrew/ssh-tunnel-manager.cask.rb.in" |
+  sed -e "s/@VERSION@/$version/g" -e "s/@SHA256@/$checksum/g" > "tap/$cask"
 
 cd tap
-git add -- "$formula"
+git add -- "$cask"
+if [[ -f Formula/ssh-tunnel-manager.rb ]]; then
+  # Homebrew reads this mapping when an installed formula moves to a cask.
+  if [[ ! -f tap_migrations.json ]]; then echo '{}' > tap_migrations.json; fi
+  jq '.["ssh-tunnel-manager"] = "nik-makarov/tap/ssh-tunnel-manager"' tap_migrations.json > "$dir/migrations.json"
+  cp "$dir/migrations.json" tap_migrations.json
+  git add -- tap_migrations.json
+  git rm -- Formula/ssh-tunnel-manager.rb
+fi
 if git diff --cached --quiet; then exit 0; fi
 git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
   commit -m "Update ssh-tunnel-manager to $tag"

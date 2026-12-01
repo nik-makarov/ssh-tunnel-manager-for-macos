@@ -1,0 +1,21 @@
+cask "ssh-tunnel-manager" do
+  version "@VERSION@"
+  sha256 "@SHA256@"
+
+  url "https://github.com/nik-makarov/ssh-tunnel-manager-for-macos/releases/download/v#{version}/ssh-tunnel-manager-#{version}.tar.gz"
+  name "SSH Tunnel Manager"
+  desc "Manage SSH port forwards from the menu bar"
+  homepage "https://github.com/nik-makarov/ssh-tunnel-manager-for-macos"
+
+  depends_on arch: :arm64
+  depends_on macos: :ventura
+
+  app "ssh-tunnel-manager-#{version}/dist/SSH Tunnel Manager.app"
+
+  preflight_steps do
+    run "/usr/bin/make",
+        args:  ["bundle", "APP_VERSION=#{version}",
+                'SWIFT_BUILD_ARGS=-c release --disable-sandbox --scratch-path "{{temp}}/build"'],
+        chdir: "ssh-tunnel-manager-#{version}"
+  end
+end
