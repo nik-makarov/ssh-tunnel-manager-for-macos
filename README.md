@@ -1,4 +1,4 @@
-# SSH Tunnel Manager for macOS
+# SSH Tunnel Manager
 
 Manage SSH port forwards from the menu bar using the system SSH client, your
 keys and `~/.ssh/config`.
@@ -11,7 +11,7 @@ app after the first release.
 
 ```sh
 brew install nik-makarov/tap/ssh-tunnel-manager
-open "$(brew --prefix ssh-tunnel-manager)/SSH Tunnel Manager for macOS.app"
+open "$(brew --prefix ssh-tunnel-manager)/SSH Tunnel Manager.app"
 ```
 
 Use `brew upgrade ssh-tunnel-manager` to update.
@@ -24,7 +24,7 @@ make test     # Run unit tests
 make package  # Write the executable, app ZIP and SHA-256 checksums to dist/
 ```
 
-To install, move `dist/SSH Tunnel Manager for macOS.app` to `/Applications`.
+To install, move `dist/SSH Tunnel Manager.app` to `/Applications`.
 
 ## Forward a port
 

@@ -1,4 +1,4 @@
-APP_NAME = SSH Tunnel Manager for macOS
+APP_NAME = SSH Tunnel Manager
 EXEC_NAME = SSHTunnelManager
 DIST_DIR = dist
 BUNDLE = $(DIST_DIR)/$(APP_NAME).app
