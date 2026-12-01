@@ -175,28 +175,19 @@ final class TunnelManager: ObservableObject {
 
     private func launch(_ tunnel: TunnelConfig, reconnecting: Bool) {
         let process = TunnelProcess(config: tunnel)
-        process.onStderr = { [logger] chunk in
-            // A forced PTY (-tt) injects carriage returns; strip them and skip blank chunks.
-            let cleaned = chunk.replacingOccurrences(of: "\r", with: "")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !cleaned.isEmpty else { return }
-            logger.log(tunnelID: tunnel.id, "ssh: \(cleaned)")
-        }
-        process.onTermination = { [weak self] exitCode, stderr in
+        process.onTermination = { [weak self] exitCode, error in
             Task { @MainActor in
-                self?.handleTermination(of: tunnel, exitCode: exitCode, stderr: stderr)
+                self?.handleTermination(of: tunnel, exitCode: exitCode, processError: error)
             }
         }
 
         statuses[tunnel.id] = reconnecting ? .reconnecting : .starting
-        logger.log(
-            tunnelID: tunnel.id,
-            "Starting: ssh \(TunnelProcess.arguments(for: tunnel).joined(separator: " "))")
+        logger.log(tunnelID: tunnel.id, "Starting tunnel on local port \(tunnel.localPort)")
         do {
             try process.start()
         } catch {
             statuses[tunnel.id] = .error(.exitedUnexpectedly(exitCode: -1))
-            logger.log(tunnelID: tunnel.id, "Failed to launch ssh: \(error.localizedDescription)")
+            logger.log(tunnelID: tunnel.id, "Failed to launch SSH (error code \((error as NSError).code))")
             return
         }
         processes[tunnel.id] = process
@@ -222,7 +213,7 @@ final class TunnelManager: ObservableObject {
                     statuses[tunnel.id] = .running
                     logger.log(
                         tunnelID: tunnel.id,
-                        "Tunnel is up: \(tunnel.localHost):\(tunnel.localPort) -> \(tunnel.sshHost) -> \(tunnel.remoteHost):\(tunnel.remotePort)")
+                        "Tunnel is up on local port \(tunnel.localPort)")
                     scheduleStabilityReset(for: tunnel.id)
                     return
                 }
@@ -254,13 +245,14 @@ final class TunnelManager: ObservableObject {
         }
     }
 
-    private func handleTermination(of tunnel: TunnelConfig, exitCode: Int32, stderr: String) {
+    private func handleTermination(of tunnel: TunnelConfig, exitCode: Int32, processError: TunnelError) {
         processes[tunnel.id] = nil
         stabilityResets[tunnel.id]?.cancel()
         stabilityResets[tunnel.id] = nil
-        logger.log(tunnelID: tunnel.id, "ssh exited with code \(exitCode)")
+        let exitMessage = "SSH exited with code \(exitCode)"
 
         if userStops.contains(tunnel.id) {
+            logger.log(tunnelID: tunnel.id, exitMessage)
             userStops.remove(tunnel.id)
             // A stop issued only to apply a config change: relaunch with the latest config.
             if pendingRestarts.remove(tunnel.id) != nil {
@@ -278,11 +270,12 @@ final class TunnelManager: ObservableObject {
         }
 
         // A startup timeout carries no useful stderr; report it as a connection timeout.
-        let error: TunnelError =
-            startupTimeouts.remove(tunnel.id) != nil
-            ? .connectionTimeout
-            : TunnelError.fromSSHOutput(stderr, exitCode: exitCode)
-        logger.log(tunnelID: tunnel.id, "Exit reason: \(error.message)")
+        let error: TunnelError = startupTimeouts.remove(tunnel.id) != nil ? .connectionTimeout : processError
+        if case .exitedUnexpectedly = error {
+            logger.log(tunnelID: tunnel.id, exitMessage)
+        } else {
+            logger.log(tunnelID: tunnel.id, "\(error.message) (exit \(exitCode))")
+        }
 
         // Use the latest config: it may have changed since the process started.
         let current = tunnels.first { $0.id == tunnel.id } ?? tunnel

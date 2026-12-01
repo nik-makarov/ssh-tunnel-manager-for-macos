@@ -28,6 +28,7 @@ while the tunnel is open.
 
 ## Configuration and logs
 
-Settings are saved in `~/Library/Application Support/SSHTunnelManager/tunnels.json`.
-**Open Logs** shows per-tunnel logs. SSH options and remote commands appear in
-both places as plain text, so keep credentials out of these fields.
+Settings, including SSH options and remote commands, are saved as plain text in
+`~/Library/Application Support/SSHTunnelManager/tunnels.json`. Keep credentials out of these fields.
+**Open Logs** shows tunnel events, local ports, error categories and exit codes.
+Older entries in `.log` and `.log.1` files may contain full SSH commands and raw SSH error output.

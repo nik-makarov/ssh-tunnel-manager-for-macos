@@ -10,10 +10,8 @@ final class TunnelProcess {
     private let stderrLock = NSLock()
     private var stderrBuffer = ""
 
-    /// Called on an arbitrary thread when ssh exits: (exitCode, accumulated stderr).
-    var onTermination: ((Int32, String) -> Void)?
-    /// Called on an arbitrary thread for each chunk of stderr output.
-    var onStderr: ((String) -> Void)?
+    /// Only the exit code and classified error leave the process wrapper.
+    var onTermination: ((Int32, TunnelError) -> Void)?
 
     init(config: TunnelConfig) {
         self.config = config
@@ -56,7 +54,6 @@ final class TunnelProcess {
             self.stderrLock.lock()
             self.stderrBuffer += chunk
             self.stderrLock.unlock()
-            self.onStderr?(chunk)
         }
 
         process.terminationHandler = { [weak self] proc in
@@ -66,7 +63,8 @@ final class TunnelProcess {
                 self.stderrLock.lock()
                 let stderr = self.stderrBuffer
                 self.stderrLock.unlock()
-                self.onTermination?(proc.terminationStatus, stderr)
+                let code = proc.terminationStatus
+                self.onTermination?(code, TunnelError.fromSSHOutput(stderr, exitCode: code))
             }
         }
 

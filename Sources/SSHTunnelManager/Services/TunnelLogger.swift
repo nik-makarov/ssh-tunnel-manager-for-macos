@@ -6,8 +6,7 @@ final class TunnelLogger {
     }
 
     let directory: URL
-    /// A noisy remote command (e.g. `kubectl port-forward` logs a line per connection)
-    /// can grow a log without bound; rotate to a single `.1` backup past this size.
+    /// Rotate each tunnel log to a single `.1` backup past this size.
     private let maxBytes: UInt64 = 5 * 1024 * 1024
     private let queue = DispatchQueue(label: "ssh-tunnel-manager.logger")
     private let timestampFormatter: DateFormatter
