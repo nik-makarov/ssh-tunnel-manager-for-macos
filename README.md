@@ -1,37 +1,33 @@
 # SSH Tunnel Manager for macOS
 
-Menu bar app for managing SSH local port forwarding tunnels without a terminal.
-Uses the system `/usr/bin/ssh`, so authentication goes through your existing
-`~/.ssh/config`, ssh-agent and keys — the app never stores secrets.
+Manage SSH port forwards from the menu bar using the system SSH client, your
+keys and `~/.ssh/config`.
 
-## Features
+## Build and run
 
-- Start/stop tunnels from the menu bar with live status icons (SF Symbols: checkmark = running, hourglass = starting, circling arrows = reconnecting, stop circle = stopped, warning triangle = error)
-- Local port forwarding (`ssh -N -L`), Start All / Stop All
-- Auto-start tunnels on app launch, auto-reconnect with exponential backoff
-- Settings window: add/edit/delete tunnels, test connection, launch at login
-- Per-tunnel logs in `~/Library/Application Support/SSHTunnelManager/logs/`
-- Config stored as JSON in `~/Library/Application Support/SSHTunnelManager/tunnels.json`
+Requires Apple Silicon, macOS 13+ and Swift 6+ from Xcode or Command Line Tools.
 
-## Requirements
-
-- macOS 13+
-- Apple Silicon (arm64)
-- Swift 6.0+ from Xcode or Xcode Command Line Tools (required only for building)
-
-## Build & Run
-
-```bash
-make test     # unit tests
-make bundle   # Apple Silicon .app in dist/, ad-hoc signed
-make package  # executable, .app ZIP and SHA-256 checksums in dist/
-make run      # build and launch
+```sh
+make run      # Build and open the app
+make test     # Run unit tests
+make package  # Write the executable, app ZIP and SHA-256 checksums to dist/
 ```
 
-Note: ssh runs in batch mode, so hosts must authenticate via keys/ssh-agent
-(no password prompts).
+To install, move `dist/SSH Tunnel Manager for macOS.app` to `/Applications`.
 
-## Build artifacts
+## Forward a port
 
-`make package` writes the Apple Silicon executable, app bundle ZIP and
-SHA-256 checksums to `dist/`.
+1. Connect to your SSH host once in Terminal to verify its host key. The app uses key-based authentication in batch mode.
+2. Open **Settings…** and click **+**. Name the tunnel, then set **SSH Host** to your SSH alias or `user@hostname`.
+3. For a web service on the SSH server’s port 8080, keep the defaults of `127.0.0.1` and `8080` on both sides. Click **Save**, then **Start**.
+4. Open `http://127.0.0.1:8080` on your Mac. Click the tunnel in the menu bar to stop it.
+
+**Auto Start** starts a tunnel when the app opens. **Auto Reconnect** retries
+dropped connections. Use **Remote Command** to run a command on the server
+while the tunnel is open.
+
+## Configuration and logs
+
+Settings are saved in `~/Library/Application Support/SSHTunnelManager/tunnels.json`.
+**Open Logs** shows per-tunnel logs. SSH options and remote commands appear in
+both places as plain text, so keep credentials out of these fields.

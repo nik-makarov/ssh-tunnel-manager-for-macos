@@ -3,3 +3,22 @@ dist/
 .DS_Store
 .swiftpm/
 *.xcodeproj
+
+# Local development settings
+.idea/
+/.claude/
+
+# Local tunnel configuration, logs and credentials
+tunnels.json
+/logs/
+*.log
+*.log.1
+/.ssh/
+.env
+.env.*
+!.env.example
+build.env
+*.pem
+*.key
+*.p12
+*.pfx
