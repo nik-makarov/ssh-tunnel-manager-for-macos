@@ -6,8 +6,7 @@ keys and `~/.ssh/config`.
 ## Install with Homebrew
 
 The formula builds the app on your Mac. You need Apple Silicon, macOS 13+ and
-Swift 6+ from Xcode or Command Line Tools. These commands install and launch the
-app after the first release.
+Swift 6+ from Xcode or Command Line Tools.
 
 ```sh
 brew install nik-makarov/tap/ssh-tunnel-manager
@@ -46,6 +45,15 @@ Older entries in `.log` and `.log.1` files may contain full SSH commands and raw
 
 ## Releases
 
-Pushing a `vX.Y.Z` tag runs the tests, publishes a source archive to GitHub Releases
-and updates the formula in `nik-makarov/homebrew-tap`. Set the Actions secret
-`HOMEBREW_TAP_TOKEN` in this repository with write access to the tap’s contents.
+CI tests and builds each new commit on the first-parent history of `main`,
+including documentation changes. Each passing commit gets a GitHub release
+with a source archive and a SHA-256 checksum in the Homebrew formula.
+Pull requests run the same checks.
+
+The commit that sets `VERSION` gets that version. Each subsequent mainline
+commit increments the patch number by one. To start a new series, set
+`VERSION` to a version above the latest release. Rerunning a job reuses the
+commit's version and can finish an interrupted tap update.
+
+The release job uses the `HOMEBREW_TAP_TOKEN` Actions secret in this repository
+to update `Formula/ssh-tunnel-manager.rb` in `nik-makarov/homebrew-tap`.
