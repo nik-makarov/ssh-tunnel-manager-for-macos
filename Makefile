@@ -6,7 +6,8 @@ RELEASE_BIN = $(DIST_DIR)/$(EXEC_NAME)
 ARCHIVE_NAME = $(EXEC_NAME)-macos-arm64.zip
 BUILD_NUMBER ?= 1
 TARGET_TRIPLE = arm64-apple-macosx13.0
-BUILD_FLAGS = -c release --triple $(TARGET_TRIPLE)
+SWIFT_BUILD_ARGS ?= -c release
+BUILD_FLAGS = $(SWIFT_BUILD_ARGS) --triple $(TARGET_TRIPLE)
 
 .PHONY: build test bundle package run clean
 
@@ -35,6 +36,9 @@ bundle: build
 	mkdir -p "$(BUNDLE)/Contents/MacOS"
 	cp "$(RELEASE_BIN)" "$(BUNDLE)/Contents/MacOS/$(EXEC_NAME)"
 	cp Resources/Info.plist "$(BUNDLE)/Contents/Info.plist"
+ifdef APP_VERSION
+	/usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $(APP_VERSION)" "$(BUNDLE)/Contents/Info.plist"
+endif
 	/usr/libexec/PlistBuddy -c "Set :CFBundleVersion $(BUILD_NUMBER)" "$(BUNDLE)/Contents/Info.plist"
 	codesign --force --sign - "$(BUNDLE)"
 	codesign --verify --strict "$(BUNDLE)"

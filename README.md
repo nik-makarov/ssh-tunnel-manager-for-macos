@@ -3,9 +3,20 @@
 Manage SSH port forwards from the menu bar using the system SSH client, your
 keys and `~/.ssh/config`.
 
-## Build and run
+## Install with Homebrew
 
-Requires Apple Silicon, macOS 13+ and Swift 6+ from Xcode or Command Line Tools.
+The formula builds the app on your Mac. You need Apple Silicon, macOS 13+ and
+Swift 6+ from Xcode or Command Line Tools. These commands install and launch the
+app after the first release.
+
+```sh
+brew install nik-makarov/tap/ssh-tunnel-manager
+open "$(brew --prefix ssh-tunnel-manager)/SSH Tunnel Manager for macOS.app"
+```
+
+Use `brew upgrade ssh-tunnel-manager` to update.
+
+## Build from a checkout
 
 ```sh
 make run      # Build and open the app
@@ -32,3 +43,9 @@ Settings, including SSH options and remote commands, are saved as plain text in
 `~/Library/Application Support/SSHTunnelManager/tunnels.json`. Keep credentials out of these fields.
 **Open Logs** shows tunnel events, local ports, error categories and exit codes.
 Older entries in `.log` and `.log.1` files may contain full SSH commands and raw SSH error output.
+
+## Releases
+
+Pushing a `vX.Y.Z` tag runs the tests, publishes a source archive to GitHub Releases
+and updates the formula in `nik-makarov/homebrew-tap`. Set the Actions secret
+`HOMEBREW_TAP_TOKEN` in this repository with write access to the tap’s contents.
