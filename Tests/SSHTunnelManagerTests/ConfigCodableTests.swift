@@ -44,7 +44,7 @@ import Testing
         ]
         """
 
-    @Test func decodesSpecSample() throws {
+    @Test func decodesLegacyConfiguration() throws {
         let tunnels = try JSONDecoder().decode(
             [TunnelConfig].self, from: Data(Self.sampleJSON.utf8))
         #expect(tunnels.count == 2)
@@ -62,6 +62,17 @@ import Testing
         #expect(grafana.remoteCommand == "")
         #expect(tunnels[1].localPort == 5433)
         #expect(!tunnels[1].autoStart)
+    }
+
+    @Test func decodesConfigurationsWithUnknownFields() throws {
+        let original = Data(Self.sampleJSON.utf8)
+        let decoder = JSONDecoder()
+        let expected = try decoder.decode([TunnelConfig].self, from: original)
+        var records = try #require(JSONSerialization.jsonObject(with: original) as? [[String: Any]])
+        records[0]["additionalOptions"] = ["timeout": 15]
+
+        let extended = try JSONSerialization.data(withJSONObject: records)
+        #expect(try decoder.decode([TunnelConfig].self, from: extended) == expected)
     }
 
     @Test func decodesRemoteCommandWhenPresent() throws {
